@@ -2,6 +2,7 @@ import { moduleSession } from "./rpc.mjs";
 import {openRynkUsb, rynkSession} from "./rynk.mjs";
 import { openWireless, wirelessAdapter } from "./wireless.mjs";
 import {usbConnection} from "./usb.mjs";
+import {mountGate, seatPlan} from "./gate.mjs";
 import {centralSide, modeLabel, needsRestart, slotsOf} from "./view.mjs";
 const query = new URLSearchParams(location.search);
 const usb = usbConnection(navigator, query.get("usb") === "device");
@@ -24,6 +25,8 @@ const pending = document.querySelector("#pending");
 const demo = document.querySelector("#demo");
 const restart = document.querySelector("#restart");
 const initialStatus = status.textContent;
+const steps = document.querySelector("#steps");
+const stepGate = mountGate(steps);
 const sideName = value => value === "left" ? "左側" : "右側";
 // RMK keyboards with one socket have no left/right choice.
 const targetName = () => state?.single ? state.model : sideName(state.side);
@@ -87,8 +90,23 @@ function element(tag, className, text) {
   return node;
 }
 
+// The gates on screen, with the mode each knob shows, so a redraw shifts from there.
+let gates = [];
+
+function moveKnob(index, choice, from) {
+  const gate = gates[index];
+  const mode = view[index].modes[choice];
+  gate.choice = choice;
+  gate.icon.src = iconUrl(mode.icon);
+  gate.gate.shift(choice, from);
+}
+
+const iconUrl = icon => "icons/" + icon + (icon === "module" ? ".svg" : ".png");
+
 function renderSlots() {
   const draft = drafts.get(state.side);
+  const before = gates.map(({choice}) => choice);
+  gates = [];
   slotList.replaceChildren(...view.map((slot, index) => {
     const group = element("fieldset", "slot");
     const legend = element("legend");
@@ -97,29 +115,71 @@ function renderSlots() {
     const running = element("p", "running", "起動中：");
     running.append(element("b", "", modeLabel(slot.activeMode)));
     const waiting = slot.saved !== slot.active && slot.modes.find(mode => mode.id === slot.saved);
-    const choices = element("div", "choices");
+    const choices = element("div", "choices gate plate");
+    const plan = seatPlan(slot.modes);
+    group.style.setProperty("--columns", plan.columns);
+    group.style.setProperty("--width", plan.width + "rem");
+    choices.toggleAttribute("data-neutral", plan.neutral >= 0);
     slot.modes.forEach((mode, choice) => {
-      const option = element("label");
+      const option = element("label", "cell");
+      const seat = plan.seats[choice];
+      option.dataset.end = seat.neutral ? "neutral" : seat.end;
+      option.style.setProperty("--column", seat.neutral ? 1 : seat.column + (plan.neutral < 0 ? 1 : 2));
       const radio = element("input");
       radio.type = "radio";
       radio.name = "slot-" + index;
       radio.value = choice;
       radio.checked = mode.id === (draft?.[index] ?? slot.saved);
-      const card = element("span", "card");
-      const icon = element("img", "module-icon");
-      icon.src = "icons/" + mode.icon + (mode.icon === "module" ? ".svg" : ".png");
-      icon.width = icon.height = 32;
-      icon.alt = "";
-      card.append(icon, element("span", "name", mode.name));
+      const card = element("span", "info");
+      const icon = element(seat.neutral ? "i" : "img", "module-icon");
+      if (seat.neutral) {
+        icon.textContent = "N";
+        icon.setAttribute("aria-hidden", "true");
+      } else {
+        icon.src = iconUrl(mode.icon);
+        icon.width = icon.height = 32;
+        icon.alt = "";
+      }
+      // A break before the kind of part keeps narrow gates from splitting "スティック".
+      card.append(icon, element("span", "name", mode.name.replace(/(?<=.)(スティック|エンコーダ)/, "\u200b$1")));
       if (mode.detail) card.append(element("small", "", mode.detail));
       if (mode.id === slot.active) card.append(element("em", "badge running-badge", "起動中"));
       else if (mode === waiting) card.append(element("em", "badge", "リセット後に有効"));
-      option.append(radio, card);
+      option.append(radio, card, element("span", "seat"));
       choices.append(option);
     });
     group.append(legend, running, choices);
+    const gate = mountGate(choices, {width: plan.width});
+    const icon = element("img");
+    icon.alt = "";
+    gate.knob.append(icon);
+    gates.push({gate, icon, choice: -1});
     return group;
   }));
+  selections().forEach((id, index) => {
+    const {modes} = view[index];
+    moveKnob(index, modes.findIndex(mode => mode.id === id), before[index] < modes.length ? before[index] : -1);
+  });
+}
+
+// 1 connect, 2 choose and save, R reset the half that was saved.
+function renderStep() {
+  const step = !state ? 0 : needsRestart(view) ? 2 : 1;
+  [...steps.querySelectorAll("li")].forEach((item, index) => {
+    if (index === step) item.setAttribute("aria-current", "step");
+    else item.removeAttribute("aria-current");
+  });
+  stepGate.shift(step);
+}
+
+// "下側：オフ → トラックボール（PMW3610）"
+function changes() {
+  return drafts.get(state.side).flatMap((id, index) => {
+    const {label, modes, saved} = view[index];
+    if (id === saved) return [];
+    const name = wanted => modeLabel(modes.find(mode => mode.id === wanted) ?? {name: String(wanted)});
+    return [label + "：" + name(saved) + " → " + name(id)];
+  }).join("、");
 }
 
 function renderPending() {
@@ -142,6 +202,7 @@ function updateControls() {
   const inDemo = !!session?.restart;
   const edited = !!state && drafts.has(state.side);
   document.querySelector(".connect").toggleAttribute("data-compact", !!session);
+  renderStep();
   // One socket: keep 再読込 (a relayed save is confirmed by reading again) but drop the halves.
   document.querySelector("#target-bar").hidden = !session;
   target.hidden = !!session?.single;
@@ -170,6 +231,7 @@ function updateControls() {
   discard.hidden = !edited;
   discard.disabled = busy;
   document.querySelector("#edit-state").textContent = edited ? "未保存の変更があります" : "";
+  document.querySelector("#edit-detail").textContent = edited ? changes() : "";
 }
 
 function render(next) {
@@ -177,6 +239,7 @@ function render(next) {
   form.hidden = !state;
   if (!state) {
     view = [];
+    gates = [];
     side.textContent = session ? link + " 接続中" : "未接続";
     updateControls();
     return;
@@ -326,6 +389,7 @@ reload.addEventListener("click", readTarget);
 
 form.addEventListener("change", ({target: input}) => {
   if (!state || !input.matches("input[type=radio]")) return;
+  moveKnob(Number(input.name.slice("slot-".length)), Number(input.value));
   const chosen = selections();
   if (chosen.every((id, i) => id === view[i].saved)) drafts.delete(state.side);
   else drafts.set(state.side, chosen);

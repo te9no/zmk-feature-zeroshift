@@ -4,26 +4,28 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#172d24">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#eceff1">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101317">
   <title>ZeroShift · モジュール設定</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23172d24'/%3E%3Cpath d='M9 12l10-2v10l-10 2z' fill='none' stroke='%23c2ed94' stroke-width='2.4' stroke-linejoin='round'/%3E%3Cpath d='M13 24l10-2V12' fill='none' stroke='%23c2ed94' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23cdd3d8'/%3E%3Cpath d='M9 8v16M9 16h14M23 8v16' fill='none' stroke='%2314181c' stroke-width='5' stroke-linecap='round'/%3E%3Ccircle cx='23' cy='9.5' r='5.5' fill='%23d93a1c'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
   <script type="module" src="app.mjs"></script>
 </head>
 <body>
   <main>
     <header>
-      <a class="brand" href="./" aria-label="ZeroShift ホーム"><i aria-hidden="true"></i>ZeroShift</a>
+      <a class="brand" href="./" aria-label="ZeroShift ホーム">
+        <svg viewBox="0 0 34 30" aria-hidden="true"><path d="M6 5v20M6 15h22M28 5v20"/><circle cx="28" cy="6.5" r="5.5"/></svg>ZeroShift</a>
       <strong id="side">未接続</strong>
     </header>
     <div class="workspace">
       <section class="connect" aria-labelledby="heading">
-        <h1 id="heading">モジュール設定</h1>
+        <h1 id="heading">モジュール<wbr>設定</h1>
         <p class="lead">ソケットに装着したモジュールを選んで保存します。保存した側をリセットすると、選んだモジュールで起動します。</p>
-        <ol class="steps" id="steps">
-          <li><b>接続</b><span>親機を USB か無線でつなぐ</span></li>
-          <li><b>選択</b><span>モジュールを選んで保存</span></li>
-          <li><b>リセット</b><span>保存した側をリセット</span></li>
+        <ol class="steps gate plate" id="steps">
+          <li class="cell" data-end="0" style="--column:1"><span class="info"><i aria-hidden="true">1</i><b>接続</b><span>親機を USB か無線でつなぐ</span></span><span class="seat"></span></li>
+          <li class="cell" data-end="1" style="--column:1"><span class="info"><i aria-hidden="true">2</i><b>選択</b><span>モジュールを選んで保存</span></span><span class="seat"></span></li>
+          <li class="cell" data-end="1" style="--column:2"><span class="info"><i aria-hidden="true">R</i><b>リセット</b><span>保存した側をリセット</span></span><span class="seat"></span></li>
         </ol>
         <label class="wireless-filter" hidden>無線機器名で絞り込む（任意）
           <input id="wireless-name" type="text" placeholder="GeaconPolaris" autocapitalize="none" autocomplete="off" spellcheck="false">
@@ -68,7 +70,7 @@
         </div>
         <div class="slots" id="slots"></div>
         <div class="actions">
-          <span id="edit-state" role="status"></span>
+          <p class="edited"><span id="edit-state" role="status"></span><span id="edit-detail"></span></p>
           <button type="button" id="discard" hidden>変更を破棄</button>
           <button type="submit" id="save">設定を保存</button>
         </div>
